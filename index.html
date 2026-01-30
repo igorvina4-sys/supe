@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HALO LIVE TEST</title>
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <style>
+        body { background: #0a0a0a; color: white; font-family: sans-serif; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
+        #video-preview { width: 90%; max-width: 600px; aspect-ratio: 16/9; background: #000; border: 2px solid #00d4ff; border-radius: 10px; overflow: hidden; margin-bottom: 20px; }
+        video { width: 100%; height: 100%; object-fit: contain; }
+        .controls { width: 90%; max-width: 400px; display: flex; flex-direction: column; gap: 10px; }
+        button { padding: 15px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; transition: 0.2s; }
+        .btn-live { background: #00d4ff; color: black; }
+        .btn-view { background: #222; color: white; border: 1px solid #444; }
+        input { padding: 12px; border-radius: 8px; border: 1px solid #333; background: #1a1a1a; color: white; text-align: center; }
+        .id-display { color: #00d4ff; font-weight: bold; margin-bottom: 10px; font-family: monospace; font-size: 20px; }
+        .status { font-size: 12px; color: #888; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+    <h2>HALO <span style="color: #00d4ff;">LIVE</span> TEST</h2>
+    <div id="my-id" class="id-display">Cargando ID...</div>
+
+    <div id="video-preview">
+        <video id="remoteVideo" autoplay playsinline></video>
+    </div>
+
+    <div class="controls">
+        <button id="btn-start" class="btn-live">🔴 TRANSMITIR MI PANTALLA</button>
+        <p class="status">Comparte tu ID para que otros te vean.</p>
+        
+        <hr style="width: 100%; border: 0.5px solid #333; margin: 10px 0;">
+        
+        <input type="text" id="peer-id" placeholder="Pega el ID del Streamer">
+        <button id="btn-join" class="btn-view">👀 VER TRANSMISIÓN</button>
+    </div>
+
+<script>
+    const videoElement = document.getElementById('remoteVideo');
+    const btnStart = document.getElementById('btn-start');
+    const btnJoin = document.getElementById('btn-join');
+    const inputId = document.getElementById('peer-id');
+    const displayId = document.getElementById('my-id');
+
+    // Inicializar PeerJS (Servidor gratuito)
+    const peer = new Peer();
+
+    peer.on('open', (id) => {
+        displayId.innerText = "TU ID: " + id;
+    });
+
+    // 1. FUNCIÓN PARA TRANSMITIR (Streamer)
+    btnStart.addEventListener('click', async () => {
+        try {
+            const stream = await navigator.mediaDevices.getDisplayMedia({
+                video: true,
+                audio: true
+            });
+
+            videoElement.srcObject = stream;
+            btnStart.innerText = "Transmitiendo...";
+            btnStart.style.background = "#ff4747";
+
+            // Cuando alguien nos llame, le enviamos nuestra pantalla
+            peer.on('call', (call) => {
+                call.answer(stream);
+            });
+
+            stream.getVideoTracks()[0].onended = () => {
+                alert("Transmisión finalizada.");
+                location.reload();
+            };
+        } catch (err) {
+            console.error(err);
+            alert("Error: Para grabar pantalla necesitas usar HTTPS o un navegador compatible (Chrome/Safari).");
+        }
+    });
+
+    // 2. FUNCIÓN PARA VER (Espectador)
+    btnJoin.addEventListener('click', () => {
+        const remoteId = inputId.value;
+        if (!remoteId) return alert("Introduce un ID válido.");
+
+        const call = peer.call(remoteId, null);
+        
+        call.on('stream', (remoteStream) => {
+            videoElement.srcObject = remoteStream;
+            btnJoin.innerText = "Conectado";
+            displayId.innerText = "VIENDO A: " + remoteId;
+        });
+
+        call.on('error', (err) => {
+            alert("Error al conectar: " + err);
+        });
+    });
+</script>
+</body>
+</html>
